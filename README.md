@@ -63,4 +63,4 @@ Or open the zero-backend browser runner (drag-and-drop PNG/JPEG + 1-click JPEG `
 - **Authors:** Volkan Dagli, Zerrin Dagli, Daghan Dagli
 - **Affiliations:** Anadolu University, Mersin University, Toros University, ITouch Systems (Cukurova University Technopark)
 - **Ecosystem:** [werr.io](https://werr.io) · [answerr.me](https://answerr.me) · [fractal-neural-synthesis](https://github.com/pCwOrM/fractal-neural-synthesis)
-- **Inspiration Credit:** Hash-chained LSB visual indexing was inspired by Mike Dupont (`@introsp3ctor`, `meta-introspector`).
+- **Inspiration Credit:** Hash-chained LSB visual indexing was inspired by **Mike Dupont** ([`@jmikedupont2`](https://github.com/jmikedupont2) · [`meta-introspector`](https://github.com/meta-introspector) · [`@introsp3ctor`](https://x.com/introsp3ctor)).
