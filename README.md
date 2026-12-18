@@ -43,8 +43,12 @@ The decoder tries **Channel A (LSB)** first; if a social platform recompressed t
 ```bash
 pip install -e .
 
-# Decode and execute a lossless PNG or JPEG-recompressed card
+# Decode and execute a lossless PNG or JPEG-recompressed card locally
 python -m werr_seedcard decode cards/00_xor_lean4_card.png
+
+# Decode locally and dispatch to live server-side WERR production API (api.answerr.me)
+python -m werr_seedcard decode cards/00_xor_lean4_card.png --remote
+python -m werr_seedcard decode cards/02_werracle_evm_v3_card.png --remote
 
 # Verify the 3-card cryptographic hash chain
 python -m werr_seedcard verify-chain cards/00_xor_lean4_card.png cards/01_oed_v401_card.png cards/02_werracle_evm_v3_card.png
@@ -52,6 +56,11 @@ python -m werr_seedcard verify-chain cards/00_xor_lean4_card.png cards/01_oed_v4
 # Run full test suite (including JPEG Q=55/Q=60 + 0.80x resize survival)
 pytest -v
 ```
+
+### Two-Layer Security Architecture (Open Verification + Server-Side WERR Core)
+
+- **Open Client Layer (`werr-seedcard`):** Verifies the `117 B` `WSC1` payload (Channel A PNG LSB or Channel B JPEG-resilient `RS(149,117)` seal), CRC-32, Lean 4 SHA-256, and hash chain locally, plus runs only the published paper equations (`arXiv:2612.10752` / `arXiv:2609.33066`).
+- **Live Production Layer (`https://api.answerr.me`):** Use `--remote` in the CLI or click **Run Live on api.answerr.me** in the browser runner to execute against the live server-side WERR policy kernel (`/v1/health`, `/v1/decide`) and Werracle EVM oracle (`/werracle/status`) with zero proprietary runtime code shipped in this repository.
 
 Or open the zero-backend browser runner (drag-and-drop PNG/JPEG + 1-click JPEG `Q=60` simulator):
 **https://pcworm.github.io/werr-seedcard/**

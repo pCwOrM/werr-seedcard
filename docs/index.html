@@ -94,6 +94,7 @@
         <button class="btn" onclick="loadSample('cards/01_oed_v401_card.png')">Load Card #1: OED v4.0.1</button>
         <button class="btn" onclick="loadSample('cards/02_werracle_evm_v3_card.png')">Load Card #2: Werracle EVM</button>
         <button class="btn" onclick="simulateJpeg()">Simulate X JPEG Q=60 on Current</button>
+        <button class="btn" style="border-color:var(--ok);color:var(--ok)" onclick="runOnAnswerrApi()">Run Live on api.answerr.me</button>
       </div>
       <img id="previewImg" class="preview" alt="Seed card preview" />
     </div>
@@ -102,6 +103,7 @@
       <div id="statusBadge"><span class="badge warn">WAITING FOR CARD</span></div>
       <div id="metaOut" class="kv"></div>
       <div id="execOut"></div>
+      <div id="remoteOut"></div>
     </div>
   </div>
 
@@ -363,9 +365,52 @@ function escapeZMod9(pcx, pcy) {
 }
 
 let currentImgObj = null;
+let currentParsed = null;
+
+async function runOnAnswerrApi() {
+  const el = document.getElementById("remoteOut");
+  if (!currentParsed) {
+    el.innerHTML = `<div style="margin-top:12px"><span class="badge warn">LOAD A CARD FIRST</span></div>`;
+    return;
+  }
+  el.innerHTML = `<div style="margin-top:12px"><span class="badge warn">QUERYING LIVE api.answerr.me ...</span></div>`;
+  try {
+    const [hRes, dRes] = await Promise.all([
+      fetch("https://api.answerr.me/v1/health"),
+      fetch("https://api.answerr.me/v1/decide", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          gate_id: "agent_mcp_guard",
+          external_id: `wsc1:${currentParsed.zenodo}:${currentParsed.lean4.slice(0, 12)}`,
+          state: { tool_name: "read_docs", user_role: "admin" }
+        })
+      })
+    ]);
+    const health = await hRes.json();
+    const decide = await dRes.json();
+    let extra = "";
+    if (currentParsed.flags === 2) {
+      const wRes = await fetch("https://api.answerr.me/werracle/status");
+      const w = await wRes.json();
+      extra = `<div><b>Werracle EVM</b> ${w.status} · v${w.version} · block #${w.blockNumber} · ${w.oracleContract}</div>`;
+    }
+    el.innerHTML = `
+      <h3 style="margin:14px 0 4px;font-size:14px;color:var(--accent)">Live Production Execution: api.answerr.me (Server-Side WERR Core)</h3>
+      <div class="kv">
+        <div><b>Kernel Health</b> ${health.status} · werr v${health.werr_version} · api v${health.api_version} (${health.kernel_latency_ms} ms)</div>
+        <div><b>Policy Verdict</b> <span style="color:var(--ok)">${decide.verdict}</span> (${decide.governed_by} · ${decide.latency_ms} ms)</div>
+        ${extra}
+      </div>
+    `;
+  } catch (err) {
+    el.innerHTML = `<div style="margin-top:12px"><span class="badge err">API ERROR: ${err.message}</span></div>`;
+  }
+}
 
 function processImage(img) {
   currentImgObj = img;
+  document.getElementById("remoteOut").innerHTML = "";
   const prev = document.getElementById("previewImg");
   prev.src = img.src; prev.style.display = "block";
   const canvas = document.getElementById("workCanvas");
@@ -391,6 +436,7 @@ function processImage(img) {
     }
   }
 
+  currentParsed = p;
   document.getElementById("statusBadge").innerHTML = `<span class="badge ok">${channel}</span>`;
   const seedStr = p.flags === 1
     ? `cx=${p.seed.cx}, cy=${p.seed.cy}, s=${p.seed.s} (24 B FP64)`

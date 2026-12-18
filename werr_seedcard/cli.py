@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .carrier import decode_seed_card, encode_seed_card_png, verify_card_chain
 from .payload import SeedCardPayload
+from .remote import DEFAULT_API_BASE, execute_on_answerr_api
 
 # Frozen SHA-256 checksums of our Lean 4.21.0 standalone proofs (green CI)
 XOR_LEAN4_SHA256 = "d76bf5cdfd2dc3bd001bb03e3d5f6e5e661484ee78b35772def1ce5be354fa81"
@@ -107,6 +108,9 @@ def main(argv: list[str] | None = None) -> int:
     p_dec = sub.add_parser("decode", help="Decode and execute a Visual Seed Card (PNG or JPEG)")
     p_dec.add_argument("image", help="Path to PNG or JPEG card")
     p_dec.add_argument("--channel", choices=["lsb", "seal"], default=None)
+    p_dec.add_argument("--remote", action="store_true", help="Also execute live verification against https://api.answerr.me")
+    p_dec.add_argument("--api-base", default=DEFAULT_API_BASE, help="Override remote API base URL")
+    p_dec.add_argument("--api-key", default=None, help="Optional X-API-Key for authenticated answerr.me tenant calls")
 
     p_ver = sub.add_parser("verify-chain", help="Verify a hash-chained sequence of PNG cards")
     p_ver.add_argument("images", nargs="+", help="Ordered list of PNG cards")
@@ -119,6 +123,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "decode":
         res = decode_seed_card(args.image, force_channel=args.channel)
         out = {k: v for k, v in res.items() if k != "payload"}
+        if args.remote:
+            out["remote_answerr_api"] = execute_on_answerr_api(
+                res["payload"], api_base=args.api_base, api_key=args.api_key
+            )
         print(json.dumps(out, indent=2))
         return 0
 

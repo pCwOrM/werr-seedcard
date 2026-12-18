@@ -16,6 +16,7 @@ from werr_seedcard import (
     verify_card_chain,
 )
 from werr_seedcard.cli import WERRACLE_V3_LEAN4_SHA256, XOR_LEAN4_SHA256, build_genesis_cards
+from werr_seedcard.remote import execute_on_answerr_api
 from werr_seedcard.rs_gf256 import RS_NSYM, rs_decode, rs_encode
 
 
@@ -123,3 +124,33 @@ def test_genesis_hash_chain_and_evm_execution(tmp_path: Path):
     # Break chain order -> must fail
     with pytest.raises(ValueError, match="Chain break"):
         verify_card_chain([paths[0], paths[2]])
+
+
+def test_remote_answerr_api_bridge_mocked(monkeypatch):
+    calls = []
+
+    def fake_http_json(url, method="GET", payload=None, api_key=None, timeout=12.0):
+        calls.append((method, url, payload, api_key))
+        if url.endswith("/v1/health"):
+            return {"status": "healthy", "api_version": "1.3.1", "werr_version": "0.5.2", "kernel_latency_ms": 0.48}
+        if url.endswith("/v1/decide"):
+            return {"status": "success", "verdict": "ALLOW", "governed_by": "policy_kernel", "latency_ms": 18.2}
+        if url.endswith("/werracle/status"):
+            return {"status": "ONLINE", "version": "2.0.0", "network": "Werracle Sovereign Devnet", "chainId": 4242, "blockNumber": 225279, "oracleContract": "0x0a95887d"}
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr("werr_seedcard.remote._http_json", fake_http_json)
+
+    p_evm = SeedCardPayload.from_evm_q16_16(
+        cx_fp=-93061,
+        cy_fp=14417,
+        zoom_fp=2949120,
+        lean4_sha256_hex=WERRACLE_V3_LEAN4_SHA256,
+        zenodo_record_id=24856848,
+        unix_ts=1797638402,
+    )
+    res = execute_on_answerr_api(p_evm, api_base="https://api.answerr.me", api_key="test_key")
+    assert res["health"]["status"] == "healthy"
+    assert res["decide"]["verdict"] == "ALLOW"
+    assert res["werracle"]["status"] == "ONLINE"
+    assert len(calls) == 3

@@ -20,8 +20,12 @@ from .carrier import (
     decode_seed_card,
     verify_card_chain,
 )
+from .remote import (
+    DEFAULT_API_BASE,
+    execute_on_answerr_api,
+)
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = [
     "MAGIC",
     "PAYLOAD_SIZE",
@@ -34,4 +38,6 @@ __all__ = [
     "encode_seed_card_png",
     "decode_seed_card",
     "verify_card_chain",
+    "DEFAULT_API_BASE",
+    "execute_on_answerr_api",
 ]
