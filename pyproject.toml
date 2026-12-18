@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "werr-seedcard"
+version = "0.1.0"
+description = "Proof-Carrying Visual Seed Cards (WSC1): dual-channel PNG LSB + JPEG-resilient Reed-Solomon optical seal for 24-32 byte Constant-Storage procedural neural seeds."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+  {name = "Volkan Dagli", email = "ask@answerr.me"},
+  {name = "Zerrin Dagli"},
+  {name = "Daghan Dagli"},
+]
+dependencies = [
+  "numpy>=1.24",
+  "Pillow>=10.0",
+]
+
+[project.scripts]
+werr-seedcard = "werr_seedcard.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["werr_seedcard*"]

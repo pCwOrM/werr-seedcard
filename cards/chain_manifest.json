@@ -1,0 +1,138 @@
+{
+  "valid": true,
+  "length": 3,
+  "cards": [
+    {
+      "index": 0,
+      "file": "00_xor_lean4_card.png",
+      "file_sha256": "70e48839374a2faf233ed8942e9e03aac557966e333e10fccf816af062e0e66c",
+      "prev_card_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "channel": "lsb_lossless",
+      "zenodo_doi": "10.5281/zenodo.25326149",
+      "lean4_sha256": "d76bf5cdfd2dc3bd001bb03e3d5f6e5e661484ee78b35772def1ce5be354fa81",
+      "execution": {
+        "engine": "Quadro_2x2_ComplexQuadratic_H7_R2",
+        "spectrum": [
+          7,
+          8,
+          8,
+          5
+        ],
+        "outputs": [
+          {
+            "x1": 0,
+            "x2": 0,
+            "escape_h7": 7,
+            "output": 0,
+            "xor": 0
+          },
+          {
+            "x1": 0,
+            "x2": 1,
+            "escape_h7": 8,
+            "output": 1,
+            "xor": 1
+          },
+          {
+            "x1": 1,
+            "x2": 0,
+            "escape_h7": 8,
+            "output": 1,
+            "xor": 1
+          },
+          {
+            "x1": 1,
+            "x2": 1,
+            "escape_h7": 5,
+            "output": 0,
+            "xor": 0
+          }
+        ],
+        "xor_accuracy": 1.0,
+        "solves_xor_exact": true
+      }
+    },
+    {
+      "index": 1,
+      "file": "01_oed_v401_card.png",
+      "file_sha256": "5c215ceb04ca0a6d236ae32af95a8854cdad8846d61ffec22fca850674b2e54b",
+      "prev_card_sha256": "70e48839374a2faf233ed8942e9e03aac557966e333e10fccf816af062e0e66c",
+      "channel": "lsb_lossless",
+      "zenodo_doi": "10.5281/zenodo.24899614",
+      "lean4_sha256": "d76bf5cdfd2dc3bd001bb03e3d5f6e5e661484ee78b35772def1ce5be354fa81",
+      "execution": {
+        "engine": "Quadro_2x2_ComplexQuadratic_H7_R2",
+        "spectrum": [
+          8,
+          8,
+          8,
+          5
+        ],
+        "outputs": [
+          {
+            "x1": 0,
+            "x2": 0,
+            "escape_h7": 8,
+            "output": 1,
+            "xor": 0
+          },
+          {
+            "x1": 0,
+            "x2": 1,
+            "escape_h7": 8,
+            "output": 1,
+            "xor": 1
+          },
+          {
+            "x1": 1,
+            "x2": 0,
+            "escape_h7": 8,
+            "output": 1,
+            "xor": 1
+          },
+          {
+            "x1": 1,
+            "x2": 1,
+            "escape_h7": 5,
+            "output": 0,
+            "xor": 0
+          }
+        ],
+        "xor_accuracy": 0.75,
+        "solves_xor_exact": false
+      }
+    },
+    {
+      "index": 2,
+      "file": "02_werracle_evm_v3_card.png",
+      "file_sha256": "d58d312f75ab4ffb08666b99853ad3cf7fa20ebf9ee2de91d970fd5922840173",
+      "prev_card_sha256": "5c215ceb04ca0a6d236ae32af95a8854cdad8846d61ffec22fca850674b2e54b",
+      "channel": "lsb_lossless",
+      "zenodo_doi": "10.5281/zenodo.24856848",
+      "lean4_sha256": "12b930d5ed3fbe0b463c655a3328bf8388b59f791e7b4009969fc141a15640db",
+      "execution": {
+        "engine": "Werracle_Q16_16_ZMod9_Tripod",
+        "step_q16_16": 364,
+        "point_iters": [
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "total_iters": 60,
+        "zmod9_ideal_i3_hits": 0,
+        "resonance_bps": 5555,
+        "evm_view_gas_bound": 16306,
+        "within_24k_gas_ceiling": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+name: WERR SeedCard CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test Python ${{ matrix.python-version }} (LSB + JPEG Q55/Q60 + Hash Chain)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package & pytest
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pytest
+
+      - name: Run full unit & JPEG-resilience test suite
+        run: |
+          pytest -v
+
+      - name: Verify committed 3-card genesis hash chain & SHA-256 sums
+        run: |
+          python -m werr_seedcard verify-chain cards/00_xor_lean4_card.png cards/01_oed_v401_card.png cards/02_werracle_evm_v3_card.png
+          (cd cards && sha256sum -c SHA256SUMS.txt)
