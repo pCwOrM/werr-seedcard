@@ -62,7 +62,7 @@ pytest -v
 - **Open Client Layer (`werr-seedcard`):** Verifies the `117 B` `WSC1` payload (Channel A PNG LSB or Channel B JPEG-resilient `RS(149,117)` seal), CRC-32, Lean 4 SHA-256, and hash chain locally, plus runs only the published paper equations (`arXiv:2612.10752` / `arXiv:2609.33066`).
 - **Live Production Layer (`https://api.answerr.me`):** Use `--remote` in the CLI or click **Run Live on api.answerr.me** in the browser runner to execute against the live server-side WERR policy kernel (`/v1/health`, `/v1/decide`) and Werracle EVM oracle (`/werracle/status`) with zero proprietary runtime code shipped in this repository.
 
-Or open the zero-backend browser runner (drag-and-drop PNG/JPEG + 1-click JPEG `Q=60` simulator):
+Or open the zero-backend browser **Studio & Runner** (create custom WSC1 PNG cards with automatic Channel A LSB + Channel B JPEG `Q=60` self-verification, chain to previous cards via WebCrypto SHA-256, drag-and-drop PNG/JPEG, or test against live `api.answerr.me`):
 **https://pcworm.github.io/werr-seedcard/**
 
 ---
