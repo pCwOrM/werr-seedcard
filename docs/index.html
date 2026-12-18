@@ -335,19 +335,22 @@ function decodeOpticalSeal(imgData) {
   }
   if (bx1 - bx0 < 20 || by1 - by0 < 20) throw new Error("Optical seal box not found");
 
+  // Row/col dark-density projection (>10% dark) ignores single-pixel JPEG ringing outliers
+  const boxW = bx1 - bx0 + 1, boxH = by1 - by0 + 1;
   let gx0 = bx1, gx1 = bx0, gy0 = by1, gy1 = by0;
-  const samples = [];
+  for (let x = bx0; x <= bx1; x++) {
+    let cnt = 0;
+    for (let y = by0; y <= by1; y++) if (gray[(ry0 + y) * w + (rx0 + x)] < 130) cnt++;
+    if (cnt / boxH > 0.10) { if (x < gx0) gx0 = x; if (x > gx1) gx1 = x; }
+  }
   for (let y = by0; y <= by1; y++) {
-    for (let x = bx0; x <= bx1; x++) {
-      const v = gray[(ry0 + y) * w + (rx0 + x)];
-      if (v < 130) {
-        if (x < gx0) gx0 = x; if (x > gx1) gx1 = x;
-        if (y < gy0) gy0 = y; if (y > gy1) gy1 = y;
-      }
-    }
+    let cnt = 0;
+    for (let x = bx0; x <= bx1; x++) if (gray[(ry0 + y) * w + (rx0 + x)] < 130) cnt++;
+    if (cnt / boxW > 0.10) { if (y < gy0) gy0 = y; if (y > gy1) gy1 = y; }
   }
   const gw = gx1 - gx0 + 1, gh = gy1 - gy0 + 1;
   if (gw < SEAL_GRID || gh < SEAL_GRID) throw new Error("Seal grid too small");
+  const samples = [];
   for (let y = gy0; y <= gy1; y++)
     for (let x = gx0; x <= gx1; x++) samples.push(gray[(ry0 + y) * w + (rx0 + x)]);
   samples.sort((a, b) => a - b);
@@ -355,24 +358,27 @@ function decodeOpticalSeal(imgData) {
 
   const modW = gw / SEAL_GRID, modH = gh / SEAL_GRID;
   const nCodeBits = (PAYLOAD_SIZE + RS_NSYM) * 8;
-  const bits = [];
-  for (let r = 0; r < SEAL_GRID; r++) {
-    const cy = Math.min(by1, Math.max(by0, Math.round(gy0 + (r + 0.5) * modH)));
-    for (let c = 0; c < SEAL_GRID; c++) {
-      if (isReserved(r, c) || bits.length >= nCodeBits) continue;
-      const cx = Math.min(bx1, Math.max(bx0, Math.round(gx0 + (c + 0.5) * modW)));
-      let val;
-      if (modW >= 3.5 && modH >= 3.5) {
-        let sum = 0, cnt = 0;
-        for (let dy = -1; dy <= 1; dy++)
-          for (let dx = -1; dx <= 1; dx++) { sum += gray[(ry0 + cy + dy) * w + (rx0 + cx + dx)]; cnt++; }
-        val = sum / cnt;
-      } else val = gray[(ry0 + cy) * w + (rx0 + cx)];
-      bits.push((val < thresh ? 1 : 0) ^ ((r + c) & 1));
+  const offsets = [[0, 0], [-0.35, 0], [0.35, 0], [0, -0.35], [0, 0.35]];
+  let lastErr = null;
+  for (const [ox, oy] of offsets) {
+    const bits = [];
+    for (let r = 0; r < SEAL_GRID; r++) {
+      const cy = Math.min(by1, Math.max(by0, Math.round(gy0 + (r + 0.5) * modH + oy)));
+      for (let c = 0; c < SEAL_GRID; c++) {
+        if (isReserved(r, c) || bits.length >= nCodeBits) continue;
+        const cx = Math.min(bx1, Math.max(bx0, Math.round(gx0 + (c + 0.5) * modW + ox)));
+        const val = gray[(ry0 + cy) * w + (rx0 + cx)];
+        bits.push((val < thresh ? 1 : 0) ^ ((r + c) & 1));
+      }
+    }
+    try {
+      const { data, corrected } = rsDecode(bitsToBytes(bits), RS_NSYM);
+      return { parsed: parseWSC1(data), corrected };
+    } catch (err) {
+      lastErr = err;
     }
   }
-  const { data, corrected } = rsDecode(bitsToBytes(bits), RS_NSYM);
-  return { parsed: parseWSC1(data), corrected };
+  throw lastErr || new Error("RS optical seal decode failed");
 }
 
 // --- Published Paper Verification Equations (Local Open Layer) ---
@@ -399,6 +405,7 @@ function escapeZMod9(pcx, pcy) {
   return 9;
 }
 
+let originalImgObj = null;
 let currentImgObj = null;
 let currentParsed = null;
 
@@ -452,11 +459,12 @@ async function runOnAnswerrApi() {
   }
 }
 
-function processImage(img) {
+function processImage(img, isSimulated = false) {
   if (img.naturalWidth > MAX_DIM || img.naturalHeight > MAX_DIM) {
     document.getElementById("statusBadge").innerHTML = `<span class="badge err">IMAGE TOO LARGE (MAX ${MAX_DIM}px)</span>`;
     return;
   }
+  if (!isSimulated) originalImgObj = img;
   currentImgObj = img;
   document.getElementById("remoteOut").innerHTML = "";
   const prev = document.getElementById("previewImg");
@@ -539,14 +547,15 @@ function loadSample(url) {
 }
 
 function simulateJpeg() {
-  if (!currentImgObj) return;
+  const srcImg = originalImgObj || currentImgObj;
+  if (!srcImg) return;
   const c = document.createElement("canvas");
-  c.width = Math.round(currentImgObj.naturalWidth * 0.85);
-  c.height = Math.round(currentImgObj.naturalHeight * 0.85);
-  c.getContext("2d").drawImage(currentImgObj, 0, 0, c.width, c.height);
+  c.width = Math.round(srcImg.naturalWidth * 0.85);
+  c.height = Math.round(srcImg.naturalHeight * 0.85);
+  c.getContext("2d").drawImage(srcImg, 0, 0, c.width, c.height);
   const jpgUrl = c.toDataURL("image/jpeg", 0.60);
   const img = new Image();
-  img.onload = () => processImage(img);
+  img.onload = () => processImage(img, true);
   img.src = jpgUrl;
 }
 

@@ -190,50 +190,52 @@ def _locate_and_decode_optical_seal(img: Image.Image) -> Tuple[bytes, int]:
     by0, by1 = int(wy[0]), int(wy[-1]) + 1
     box = roi[by0:by1, bx0:bx1]
 
-    # Inside the white box, dark modules (< 130) define the exact 38x38 grid extent
+    # Inside the white box, use row/col dark-density projection (>10% dark) to ignore stray JPEG ringing pixels
     dark_mask = box < 130.0
-    dy, dx = np.where(dark_mask)
-    if dx.size < 100 or dy.size < 100:
+    col_dark = dark_mask.mean(axis=0)
+    row_dark = dark_mask.mean(axis=1)
+    dx = np.where(col_dark > 0.10)[0]
+    dy = np.where(row_dark > 0.10)[0]
+    if dx.size < SEAL_GRID or dy.size < SEAL_GRID:
         raise ValueError("Optical seal dark modules not found")
 
-    gx0, gx1 = int(dx.min()), int(dx.max()) + 1
-    gy0, gy1 = int(dy.min()), int(dy.max()) + 1
+    gx0, gx1 = int(dx[0]), int(dx[-1]) + 1
+    gy0, gy1 = int(dy[0]), int(dy[-1]) + 1
     gw = gx1 - gx0
     gh = gy1 - gy0
     if gw < SEAL_GRID or gh < SEAL_GRID:
         raise ValueError(f"Optical seal too small ({gw}x{gh})")
 
-    # Sample the center of each (r, c) module on the exact 38x38 grid
+    # Sample the center of each (r, c) module on the exact 38x38 grid (with sub-pixel fallback)
     mod_w = gw / float(SEAL_GRID)
     mod_h = gh / float(SEAL_GRID)
-
-    # Adaptive threshold from the dark/light quantiles inside the grid
     sub = box[gy0:gy1, gx0:gx1]
     thresh = 0.5 * (float(np.percentile(sub, 15)) + float(np.percentile(sub, 85)))
-
-    bits: List[int] = []
     n_code_bits = (PAYLOAD_SIZE + RS_NSYM) * 8
-    for r in range(SEAL_GRID):
-        cy_f = gy0 + (r + 0.5) * mod_h
-        cy_i = min(box.shape[0] - 1, max(0, int(round(cy_f))))
-        for c in range(SEAL_GRID):
-            if _is_finder_reserved(r, c):
-                continue
-            if len(bits) >= n_code_bits:
-                break
-            cx_f = gx0 + (c + 0.5) * mod_w
-            cx_i = min(box.shape[1] - 1, max(0, int(round(cx_f))))
-            # Average tiny 3x3 center neighborhood if module is >= 4px for JPEG robustness
-            if mod_w >= 3.5 and mod_h >= 3.5:
-                val = float(box[max(0, cy_i - 1) : cy_i + 2, max(0, cx_i - 1) : cx_i + 2].mean())
-            else:
-                val = float(box[cy_i, cx_i])
-            raw_bit = 1 if val < thresh else 0
-            bits.append(raw_bit ^ ((r + c) & 1))
 
-    codeword = _bits_to_bytes(bits)
-    decoded, corrected_bytes = rs_decode(codeword, RS_NSYM)
-    return decoded, corrected_bytes
+    last_err: Optional[Exception] = None
+    for off_x, off_y in ((0.0, 0.0), (-0.35, 0.0), (0.35, 0.0), (0.0, -0.35), (0.0, 0.35)):
+        bits: List[int] = []
+        for r in range(SEAL_GRID):
+            cy_f = gy0 + (r + 0.5) * mod_h + off_y
+            cy_i = min(box.shape[0] - 1, max(0, int(round(cy_f))))
+            for c in range(SEAL_GRID):
+                if _is_finder_reserved(r, c):
+                    continue
+                if len(bits) >= n_code_bits:
+                    break
+                cx_f = gx0 + (c + 0.5) * mod_w + off_x
+                cx_i = min(box.shape[1] - 1, max(0, int(round(cx_f))))
+                val = float(box[cy_i, cx_i])
+                raw_bit = 1 if val < thresh else 0
+                bits.append(raw_bit ^ ((r + c) & 1))
+        try:
+            codeword = _bits_to_bytes(bits)
+            decoded, corrected_bytes = rs_decode(codeword, RS_NSYM)
+            return decoded, corrected_bytes
+        except Exception as exc:
+            last_err = exc
+    raise ValueError(f"Optical seal RS decode failed: {last_err}")
 
 
 # ---------------------------------------------------------------------------

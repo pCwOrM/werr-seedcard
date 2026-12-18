@@ -93,15 +93,15 @@ def test_dual_channel_lossless_and_aggressive_jpeg_survival(tmp_path: Path):
     assert dec_jpg["payload"] == p
     assert dec_jpg["execution"]["solves_xor_exact"] is True
 
-    # 3. Channel B: Even Q=55 + 0.80x downscaling survives cleanly!
-    jpg_scaled = tmp_path / "xor_card_scaled_q55.jpg"
+    # 3. Channel B: Multi-scale JPEG Q=55/60 stress sweep (0.70x, 0.80x, 0.85x, 0.90x)
     im = Image.open(png_path).convert("RGB")
-    im_small = im.resize((int(im.width * 0.80), int(im.height * 0.80)), Image.Resampling.BILINEAR)
-    im_small.save(jpg_scaled, format="JPEG", quality=55)
-
-    dec_scaled = decode_seed_card(jpg_scaled)
-    assert dec_scaled["channel"] == "optical_seal_jpeg_resilient"
-    assert dec_scaled["payload"] == p
+    for scale, q in [(0.85, 60), (0.80, 55), (0.70, 55), (0.90, 60)]:
+        jpg_scaled = tmp_path / f"xor_card_{int(scale*100)}_q{q}.jpg"
+        im_small = im.resize((int(im.width * scale), int(im.height * scale)), Image.Resampling.BILINEAR)
+        im_small.save(jpg_scaled, format="JPEG", quality=q)
+        dec_scaled = decode_seed_card(jpg_scaled)
+        assert dec_scaled["channel"] == "optical_seal_jpeg_resilient"
+        assert dec_scaled["payload"] == p
 
 
 def test_genesis_hash_chain_and_evm_execution(tmp_path: Path):
