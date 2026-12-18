@@ -149,7 +149,10 @@ def _extract_lsb_rgb(img: Image.Image) -> bytes:
 
 def _locate_and_decode_optical_seal(img: Image.Image) -> Tuple[bytes, int]:
     """Channel B: locate the high-contrast optical seal box (scale-invariant) and RS-decode."""
-    gray = np.array(img.convert("L"), dtype=np.float32)
+    rgb = np.array(img.convert("RGB"), dtype=np.float32)
+    gray = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
+    # Neutral white mask (min(R,G,B) > 200) ignores colored card borders (amber/cyan/emerald)
+    neutral_white = rgb.min(axis=2) > 200.0
     h, w = gray.shape
 
     # Expected nominal location scaled proportionally to image dimensions (handles resize!)
@@ -168,15 +171,10 @@ def _locate_and_decode_optical_seal(img: Image.Image) -> Tuple[bytes, int]:
     rx1 = min(w, nom_x1 + pad_x)
     ry1 = min(h, nom_y1 + pad_y)
     roi = gray[ry0:ry1, rx0:rx1]
-
-    # Locate the white quiet-zone card box inside ROI (pixels brighter than 185)
-    # Then find dark module bounding box inside the white quiet zone
-    white_mask = roi > 180.0
+    white_mask = neutral_white[ry0:ry1, rx0:rx1]
     if white_mask.sum() < 100:
-        # Fallback: full image search for bright seal box
         roi = gray
-        rx0, ry0 = 0, 0
-        white_mask = roi > 180.0
+        white_mask = neutral_white
 
     # Find contiguous white seal box via row/col projections
     col_white = white_mask.mean(axis=0)

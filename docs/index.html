@@ -311,8 +311,11 @@ function isReserved(r, c) {
 function decodeOpticalSeal(imgData) {
   const { width: w, height: h, data: d } = imgData;
   const gray = new Float32Array(w * h);
+  const isNeutralWhite = new Uint8Array(w * h);
   for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
-    gray[i] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+    const r = d[p], g = d[p + 1], b = d[p + 2];
+    gray[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+    isNeutralWhite[i] = (Math.min(r, g, b) > 200) ? 1 : 0;
   }
   const sx = w / CARD_W, sy = h / CARD_H;
   const padX = Math.max(6, Math.round(12 * sx)), padY = Math.max(6, Math.round(12 * sy));
@@ -325,12 +328,12 @@ function decodeOpticalSeal(imgData) {
   let bx0 = rw, bx1 = 0, by0 = rh, by1 = 0;
   for (let x = 0; x < rw; x++) {
     let cnt = 0;
-    for (let y = 0; y < rh; y++) if (gray[(ry0 + y) * w + (rx0 + x)] > 180) cnt++;
+    for (let y = 0; y < rh; y++) if (isNeutralWhite[(ry0 + y) * w + (rx0 + x)]) cnt++;
     if (cnt / rh > 0.35) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; }
   }
   for (let y = 0; y < rh; y++) {
     let cnt = 0;
-    for (let x = 0; x < rw; x++) if (gray[(ry0 + y) * w + (rx0 + x)] > 180) cnt++;
+    for (let x = 0; x < rw; x++) if (isNeutralWhite[(ry0 + y) * w + (rx0 + x)]) cnt++;
     if (cnt / rw > 0.35) { if (y < by0) by0 = y; if (y > by1) by1 = y; }
   }
   if (bx1 - bx0 < 20 || by1 - by0 < 20) throw new Error("Optical seal box not found");

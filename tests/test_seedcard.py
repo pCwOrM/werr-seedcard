@@ -125,6 +125,19 @@ def test_genesis_hash_chain_and_evm_execution(tmp_path: Path):
     with pytest.raises(ValueError, match="Chain break"):
         verify_card_chain([paths[0], paths[2]])
 
+    # All 3 cards (cyan, amber, emerald borders) must survive JPEG Q=60/55 across scales
+    for p_card in paths:
+        orig = decode_seed_card(p_card)["payload"]
+        im = Image.open(p_card).convert("RGB")
+        for scale, q in [(1.0, 60), (0.85, 60), (0.75, 55)]:
+            jpg = tmp_path / f"{p_card.stem}_{int(scale*100)}_q{q}.jpg"
+            im.resize((int(im.width * scale), int(im.height * scale)), Image.Resampling.BILINEAR).save(
+                jpg, format="JPEG", quality=q
+            )
+            dec = decode_seed_card(jpg)
+            assert dec["channel"] == "optical_seal_jpeg_resilient"
+            assert dec["payload"] == orig
+
 
 def test_remote_answerr_api_bridge_mocked(monkeypatch):
     calls = []
