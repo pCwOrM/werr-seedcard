@@ -707,17 +707,23 @@ function processImage(img, isSimulated = false) {
   if (p.flags === 1) {
     const { cx, cy, s } = p.seed;
     const corners = [[0,0,cx-s,cy-s],[0,1,cx-s,cy+s],[1,0,cx+s,cy-s],[1,1,cx+s,cy+s]];
-    let matches = 0;
-    const rows = corners.map(([x1, x2, px, py]) => {
+    const evaluated = corners.map(([x1, x2, px, py]) => {
       const escStep = escapeH7(px, py);
       const out = escStep === 8 ? 1 : 0;
-      const xor = x1 ^ x2;
-      if (out === xor) matches++;
-      return `<tr><td>(${x1}, ${x2})</td><td>${escStep}</td><td>${out}</td><td>${xor}</td><td>${out === xor ? "OK" : "-"}</td></tr>`;
+      return { x1, x2, escStep, out, xor: x1 ^ x2, xnor: 1 - (x1 ^ x2) };
+    });
+    const xorMatches = evaluated.filter(r => r.out === r.xor).length;
+    const xnorMatches = evaluated.filter(r => r.out === r.xnor).length;
+    const isXnor = xnorMatches === 4 && xorMatches === 0;
+    const gateName = isXnor ? "XNOR" : "XOR";
+    const matches = isXnor ? xnorMatches : xorMatches;
+    const rows = evaluated.map(r => {
+      const target = isXnor ? r.xnor : r.xor;
+      return `<tr><td>(${r.x1}, ${r.x2})</td><td>${r.escStep}</td><td>${r.out}</td><td>${target}</td><td>${r.out === target ? "OK" : "-"}</td></tr>`;
     }).join("");
     document.getElementById("execOut").innerHTML = `
-      <h3 class="sec-title" style="color:var(--ok)">Local Open Verification: Quadro 2x2 (${matches}/4 XOR)</h3>
-      <div class="tbl-wrap"><table><thead><tr><th>Input</th><th>Escape H=7</th><th>Out</th><th>XOR</th><th>Match</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <h3 class="sec-title" style="color:var(--ok)">Local Open Verification: Quadro 2x2 (${matches}/4 ${gateName})</h3>
+      <div class="tbl-wrap"><table><thead><tr><th>Input</th><th>Escape H=7</th><th>Out</th><th>${gateName}</th><th>Match</th></tr></thead><tbody>${rows}</tbody></table></div>
     `;
   } else {
     const step = Math.floor(Math.floor((65536 * 65536) / Math.max(p.seed.zoom_fp, 1)) / 4);
